@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"   # weekly: dependencies and runner images change even when the code does not
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    name: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - name: Service and resilience tests (through Toxiproxy, no chaos load)
+        run: ./mvnw -B verify -DexcludedGroups=chaos
+      - name: Upload JUnit results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: junit-results
+          path: target/surefire-reports/TEST-*.xml
+          if-no-files-found: warn
+
+  chaos:
+    name: chaos
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - name: Chaos scenarios (bounded: 17 s of load each, same faults every run)
+        run: ./mvnw -B verify -Dgroups=chaos
+      - name: Report in the job summary
+        if: always()
+        run: |
+          if [ -f target/chaos-report/summary.md ]; then
+            cat target/chaos-report/summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No chaos report: the scenarios did not run." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload chaos report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: chaos-report
+          path: |
+            target/chaos-report/
+            target/chaos-results/
+          if-no-files-found: warn
+      - name: Upload JUnit results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: junit-results-chaos
+          path: target/surefire-reports/TEST-*.xml
+          if-no-files-found: warn
