@@ -1,0 +1,10 @@
+# Build output (classes, test results, chaos results, the HTML report)
+target/
+
+# Logs
+*.log
+
+# IDE settings
+.idea/
+.vscode/
+*.iml
