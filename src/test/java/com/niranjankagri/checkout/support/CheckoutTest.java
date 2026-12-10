@@ -36,7 +36,7 @@ public abstract class CheckoutTest {
     }
 
     @BeforeEach
-    void cleanStart() {
+    protected void cleanStart() {
         Environment.healAll();
         jdbc.sql("DELETE FROM orders").update();
         Environment.INVENTORY.reset();

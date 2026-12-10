@@ -7,7 +7,6 @@ import eu.rekawek.toxiproxy.ToxiproxyClient;
 import eu.rekawek.toxiproxy.model.Toxic;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import org.testcontainers.Testcontainers;
 import org.testcontainers.containers.Network;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.toxiproxy.ToxiproxyContainer;
@@ -19,7 +18,7 @@ import org.testcontainers.utility.DockerImageName;
  *
  * <pre>
  * checkout service ─► Toxiproxy :8666 ─► PostgreSQL (container on the same Docker network)
- *                  ─► Toxiproxy :8667 ─► fake inventory (in this JVM, reached through host.testcontainers.internal)
+ *                  ─► Toxiproxy :8667 ─► fake inventory (in this JVM, reached through host.docker.internal)
  *                  ─► Toxiproxy :8668 ─► fake payment provider (in this JVM)
  * </pre>
  *
@@ -37,7 +36,8 @@ public final class Environment {
     public static final ToxiproxyContainer TOXIPROXY =
             new ToxiproxyContainer(DockerImageName.parse("ghcr.io/shopify/toxiproxy:2.12.0"))
                     .withNetwork(NETWORK)
-                    .withAccessToHost(true);
+                    // Straight to the host, no tunnel: built into Docker Desktop, "host-gateway" on Linux
+                    .withExtraHost("host.docker.internal", "host-gateway");
     public static final FakeInventory INVENTORY = new FakeInventory();
     public static final FakePayment PAYMENT = new FakePayment();
 
@@ -51,15 +51,14 @@ public final class Environment {
 
     static {
         POSTGRES.start();
-        Testcontainers.exposeHostPorts(INVENTORY.port(), PAYMENT.port());
         TOXIPROXY.start();
         ToxiproxyClient control = new ToxiproxyClient(TOXIPROXY.getHost(), TOXIPROXY.getControlPort());
         try {
             DATABASE_PROXY = control.createProxy("postgres", "0.0.0.0:" + DATABASE_PORT, "postgres:5432");
             INVENTORY_PROXY = control.createProxy("inventory", "0.0.0.0:" + INVENTORY_PORT,
-                    "host.testcontainers.internal:" + INVENTORY.port());
+                    "host.docker.internal:" + INVENTORY.port());
             PAYMENT_PROXY = control.createProxy("payment", "0.0.0.0:" + PAYMENT_PORT,
-                    "host.testcontainers.internal:" + PAYMENT.port());
+                    "host.docker.internal:" + PAYMENT.port());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -69,12 +68,12 @@ public final class Environment {
     }
 
     /**
-     * The JDBC URL through the proxy. pgjdbc's own timeouts (connect 1 s, socket 2 s) end a query on a dead
-     * connection instead of waiting for the operating system's TCP timeout.
+     * The JDBC URL through the proxy, with pgjdbc's own timeouts: connect 1 s, login 1 s, socket 2 s. They end
+     * a query or a new connection on a dead network instead of waiting for the operating system's TCP timeout.
      */
     public static String jdbcUrl() {
         return "jdbc:postgresql://" + TOXIPROXY.getHost() + ":" + TOXIPROXY.getMappedPort(DATABASE_PORT) + "/"
-                + POSTGRES.getDatabaseName() + "?connectTimeout=1&socketTimeout=2";
+                + POSTGRES.getDatabaseName() + "?connectTimeout=1&loginTimeout=1&socketTimeout=2";
     }
 
     public static String inventoryUrl() {

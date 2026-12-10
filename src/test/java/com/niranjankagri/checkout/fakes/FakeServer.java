@@ -19,6 +19,12 @@ public abstract class FakeServer implements AutoCloseable {
 
     protected static final JsonMapper JSON = JsonMapper.builder().build();
 
+    static {
+        // The JDK server writes headers and body separately; with Nagle's algorithm on, the body then waits for
+        // the peer's delayed ACK, about 40 ms per answer. Measured: an order took ~110 ms instead of ~30 ms.
+        System.setProperty("sun.net.httpserver.nodelay", "true");
+    }
+
     private final HttpServer server;
 
     protected FakeServer(String context) {
