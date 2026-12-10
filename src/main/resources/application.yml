@@ -18,13 +18,34 @@ checkout:
     url: http://localhost:9001
     connect-timeout: 200ms
     timeout: 300ms
+    policy:
+      max-attempts: 2           # one retry: a reservation is idempotent by order id
+      retry-wait: 50ms
+      window-size: 10
+      minimum-calls: 5
+      failure-rate-percent: 50
+      open-for: 2s
+      half-open-calls: 3
+      max-concurrent-calls: 20
   payment:
     url: http://localhost:9002
     connect-timeout: 200ms
     timeout: 800ms
+    policy:
+      max-attempts: 2           # one retry with the same idempotency key: cannot charge twice
+      retry-wait: 100ms
+      window-size: 10
+      minimum-calls: 5
+      failure-rate-percent: 50
+      open-for: 2s
+      half-open-calls: 3
+      max-concurrent-calls: 8   # the provider's slowness stops at 8 waiting calls; the 9th is refused at once
 
 management:
   endpoints:
     web:
       exposure:
         include: health
+
+# Worst case for one order: inventory 2 x 300 ms + 50 ms, payment 2 x 800 ms + 100 ms, about 2.4 s.
+# The chaos tests hold every answer to 3 s.
