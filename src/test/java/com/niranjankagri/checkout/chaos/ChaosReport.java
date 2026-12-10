@@ -84,7 +84,7 @@ public final class ChaosReport {
                 .append(r.recoveryMillis() < 0 ? "not recovered" : r.recoveryMillis() == 0 ? "immediate" : r.recoveryMillis() + " ms")
                 .append("</p>");
         out.append(chart(r));
-        out.append("<table><tr><th>Phase</th><th>Requests</th><th class=\"num\">Sent</th><th class=\"num\">OK</th>"
+        out.append("<table><tr><th>Phase</th><th>Kind</th><th class=\"num\">Sent</th><th class=\"num\">OK</th>"
                 + "<th class=\"num\">202 later</th><th class=\"num\">409</th><th class=\"num\">503</th><th class=\"num\">Other</th>"
                 + "<th class=\"num\">p50 ms</th><th class=\"num\">p95 ms</th><th class=\"num\">max ms</th><th class=\"num\">p95 of 503 ms</th></tr>");
         for (PhaseStats p : r.phases()) {
@@ -103,11 +103,8 @@ public final class ChaosReport {
                 .append(" · charge requests ").append(r.chargeAttempts()).append(", charges captured ").append(r.charges());
         List<ScenarioResult.TimedEvent> circuit = r.events().stream().filter(e -> "circuit".equals(e.type())).toList();
         if (!circuit.isEmpty()) {
-            out.append(" · circuit: ");
-            for (ScenarioResult.TimedEvent e : circuit) {
-                out.append(escape(e.dependency())).append(' ').append(escape(e.detail())).append(" at ")
-                        .append(seconds(e.atMillis())).append("; ");
-            }
+            out.append(" · circuit: ").append(escape(String.join(", ", circuit.stream()
+                    .map(e -> e.dependency() + " " + e.detail() + " at " + seconds(e.atMillis())).toList())));
         }
         out.append("</p></section>");
     }
@@ -121,14 +118,15 @@ public final class ChaosReport {
         int seconds = (int) Math.ceil(r.totalMillis() / 1000.0);
         double barWidth = (width - left) / (double) seconds;
         int max = Math.max(1, r.timeline().stream().mapToInt(row -> row[1] + row[2] + row[3] + row[4]).max().orElse(1));
-        double scale = (height - bottom - 10) / (double) max;
+        int top = 18;                   // room for the "fault" label above the bars
+        double scale = (height - bottom - top) / (double) max;
         StringBuilder svg = new StringBuilder("<svg viewBox=\"0 0 " + width + " " + height + "\" width=\"100%\" role=\"img\""
                 + " aria-label=\"Order answers per second\">");
         double faultX = left + r.faultStartMillis() / 1000.0 * barWidth;
         double faultW = (r.faultEndMillis() - r.faultStartMillis()) / 1000.0 * barWidth;
         svg.append(String.format(Locale.ROOT, "<rect x=\"%.1f\" y=\"0\" width=\"%.1f\" height=\"%d\" fill=\"#fde68a\" opacity=\"0.35\"/>",
                 faultX, faultW, height - bottom));
-        svg.append(String.format(Locale.ROOT, "<text x=\"%.1f\" y=\"12\" font-size=\"11\" fill=\"#92400e\">fault</text>", faultX + 4));
+        svg.append(String.format(Locale.ROOT, "<text x=\"%.1f\" y=\"13\" font-size=\"11\" fill=\"#92400e\">fault</text>", faultX + 4));
         for (int[] row : r.timeline()) {
             double x = left + row[0] * barWidth + 1;
             double y = height - bottom;
@@ -147,7 +145,7 @@ public final class ChaosReport {
             svg.append(String.format(Locale.ROOT, "<text x=\"%.1f\" y=\"%d\" font-size=\"10\" fill=\"#6b7280\">%ds</text>",
                     left + s * barWidth, height - 5, s));
         }
-        svg.append(String.format(Locale.ROOT, "<text x=\"0\" y=\"%d\" font-size=\"10\" fill=\"#6b7280\">%d/s</text>", 18, max));
+        svg.append(String.format(Locale.ROOT, "<text x=\"0\" y=\"%d\" font-size=\"10\" fill=\"#6b7280\">%d/s</text>", top + 8, max));
         svg.append("</svg><p class=\"legend\">Order answers per second:<span style=\"background:" + CONFIRMED
                 + "\"></span>201 confirmed<span style=\"background:" + ACCEPTED + "\"></span>202 outcome later<span style=\"background:"
                 + FAILED + "\"></span>503 not now<span style=\"background:" + OTHER + "\"></span>other</p>");
