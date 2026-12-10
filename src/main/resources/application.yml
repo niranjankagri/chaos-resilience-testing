@@ -5,7 +5,7 @@ spring:
     virtual:
       enabled: true          # one virtual thread per request: a slow dependency cannot use up a thread pool
   datasource:
-    url: jdbc:postgresql://localhost:5432/checkout?connectTimeout=1&socketTimeout=2
+    url: jdbc:postgresql://localhost:5432/checkout?connectTimeout=1&loginTimeout=1&socketTimeout=2
     username: checkout
     password: checkout
     hikari:
@@ -39,7 +39,10 @@ checkout:
       failure-rate-percent: 50
       open-for: 2s
       half-open-calls: 3
-      max-concurrent-calls: 8   # the provider's slowness stops at 8 waiting calls; the 9th is refused at once
+      # Bulkhead sized by Little's law: calls in flight = orders per second x call time. 20 orders/s with a
+      # provider 300 ms slow is about 7 in flight; 10 leaves room for jitter (at 8, one run refused an order).
+      # A provider much slower than that fills it, and the 11th call is refused at once instead of waiting.
+      max-concurrent-calls: 10
   reconcile:
     interval: 5s
     settle-after: 30s           # far longer than the slowest request (about 2.4 s)
