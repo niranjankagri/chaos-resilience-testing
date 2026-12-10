@@ -40,6 +40,9 @@ checkout:
       open-for: 2s
       half-open-calls: 3
       max-concurrent-calls: 8   # the provider's slowness stops at 8 waiting calls; the 9th is refused at once
+  reconcile:
+    interval: 5s
+    settle-after: 30s           # far longer than the slowest request (about 2.4 s)
 
 management:
   endpoints:

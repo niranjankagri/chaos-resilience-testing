@@ -51,6 +51,11 @@ public final class FakeInventory extends FakeServer {
         return Map.copyOf(reservations);
     }
 
+    /** Holds stock for a key directly, as if a reservation request had arrived (for test setup). */
+    public void hold(String key, String sku, int quantity) {
+        reserve(key, sku, quantity);
+    }
+
     /** Reservation requests received (including repeated and failed ones). */
     public int requests() {
         return requests.get();

@@ -30,6 +30,9 @@ public abstract class CheckoutTest {
         registry.add("spring.datasource.password", Environment.POSTGRES::getPassword);
         registry.add("checkout.inventory.url", () -> "http://localhost:" + Environment.INVENTORY.port());
         registry.add("checkout.payment.url", () -> "http://localhost:" + Environment.PAYMENT.port());
+        // The reconciler runs often in tests, and only touches orders untouched for 4 s (a request takes at most ~2.4 s)
+        registry.add("checkout.reconcile.interval", () -> "500ms");
+        registry.add("checkout.reconcile.settle-after", () -> "4s");
     }
 
     @BeforeEach
