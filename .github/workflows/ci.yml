@@ -48,7 +48,7 @@ jobs:
           distribution: temurin
           java-version: "25"
           cache: maven
-      - name: Chaos scenarios (bounded: 17 s of load each, same faults every run)
+      - name: "Chaos scenarios (bounded: 17 s of load each, same faults every run)"
         run: ./mvnw -B verify -Dgroups=chaos
       - name: Report in the job summary
         if: always()
