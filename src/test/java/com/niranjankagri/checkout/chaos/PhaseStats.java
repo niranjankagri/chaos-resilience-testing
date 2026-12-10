@@ -46,10 +46,4 @@ public record PhaseStats(String phase, String kind, int requests, int confirmed,
         int rank = (int) Math.ceil(percent / 100.0 * sorted.size());
         return sorted.get(Math.max(0, rank - 1));
     }
-
-    /** Share of requests answered with success (201, or 200 for reads), 0 to 1. */
-    public double successRate() {
-        return requests == 0 ? 1 : confirmed / (double) requests;
-    }
-
 }
