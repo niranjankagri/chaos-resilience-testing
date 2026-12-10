@@ -9,8 +9,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * Base class of the tests that run the whole service: a real HTTP port, PostgreSQL, the two fakes.
- * Every test starts with no orders, full stock and no charges.
+ * Base class of the tests that run the whole service: a real HTTP port, and PostgreSQL and the two fakes
+ * behind Toxiproxy. Every test starts with no faults, no orders, full stock and no charges.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public abstract class CheckoutTest {
@@ -25,11 +25,11 @@ public abstract class CheckoutTest {
 
     @DynamicPropertySource
     static void dependencies(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", Environment.POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.url", Environment::jdbcUrl);
         registry.add("spring.datasource.username", Environment.POSTGRES::getUsername);
         registry.add("spring.datasource.password", Environment.POSTGRES::getPassword);
-        registry.add("checkout.inventory.url", () -> "http://localhost:" + Environment.INVENTORY.port());
-        registry.add("checkout.payment.url", () -> "http://localhost:" + Environment.PAYMENT.port());
+        registry.add("checkout.inventory.url", Environment::inventoryUrl);
+        registry.add("checkout.payment.url", Environment::paymentUrl);
         // The reconciler runs often in tests, and only touches orders untouched for 4 s (a request takes at most ~2.4 s)
         registry.add("checkout.reconcile.interval", () -> "500ms");
         registry.add("checkout.reconcile.settle-after", () -> "4s");
@@ -37,6 +37,7 @@ public abstract class CheckoutTest {
 
     @BeforeEach
     void cleanStart() {
+        Environment.healAll();
         jdbc.sql("DELETE FROM orders").update();
         Environment.INVENTORY.reset();
         Environment.PAYMENT.reset();
