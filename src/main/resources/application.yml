@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: checkout
+  threads:
+    virtual:
+      enabled: true          # one virtual thread per request: a slow dependency cannot use up a thread pool
+  datasource:
+    url: jdbc:postgresql://localhost:5432/checkout?connectTimeout=1&socketTimeout=2
+    username: checkout
+    password: checkout
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 500     # milliseconds (Hikari takes a number): how long a request waits for a connection before it gets a 503
+      validation-timeout: 250
+
+checkout:
+  inventory:
+    url: http://localhost:9001
+    connect-timeout: 200ms
+    timeout: 300ms
+  payment:
+    url: http://localhost:9002
+    connect-timeout: 200ms
+    timeout: 800ms
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
