@@ -15,7 +15,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -28,7 +28,7 @@
         <java.version>25</java.version>
         <resilience4j.version>2.4.0</resilience4j.version>
         <testcontainers.version>2.0.5</testcontainers.version>
-        <awaitility.version>4.4.0</awaitility.version>
+        <awaitility.version>4.4.1</awaitility.version>
     </properties>
 
     <dependencyManagement>
